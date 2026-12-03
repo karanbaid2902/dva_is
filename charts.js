@@ -340,33 +340,44 @@ window.CH = (function () {
   // ===== 10. Waterfall: start, changes, end =====
   function waterfall(id, data, o) {
     mount(id, o, (svg, W, H) => {
+      const wf = v => {
+        const a = Math.abs(v), s = v < 0 ? "−" : "";
+        return a >= 1e6 ? s + (a / 1e6).toFixed(2) + "M" : a >= 1e3 ? s + Math.round(a / 1e3) + "k" : s + Math.round(a);
+      };
       let run = 0;
       const steps = data.map(s => {
         if (s.total) { run = s.value; return { ...s, a: 0, b: s.value }; }
         const a = run; run += s.value; return { ...s, a, b: run };
       });
-      const m = { t: 26, r: 10, b: 46, l: 52 };
-      const ext = d3.extent(steps.flatMap(s => [s.a, s.b]).concat(0));
-      const pad = (ext[1] - ext[0]) * 0.12;
-      const y = d3.scaleLinear([ext[0] - (ext[0] < 0 ? pad : 0), ext[1] + (ext[1] > 0 ? pad : 0)], [H - m.b, m.t]).nice();
+      const m = { t: 24, r: 10, b: 44, l: 54 };
+      const vals = steps.flatMap(s => [s.a, s.b]).concat(0);
+      const lo = d3.min(vals), hi = d3.max(vals), pad = (hi - lo) * 0.14 || 1;
+      const y = d3.scaleLinear([lo < 0 ? lo - pad : 0, hi > 0 ? hi + pad : pad * 0.5], [H - m.b, m.t]).nice();
       const x = d3.scaleBand(steps.map(s => s.label), [m.l, W - m.r]).padding(0.28);
       gridY(svg, y, m.l, W - m.r, 5, short);
       svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", P.ink);
-      const color = s => s.total ? (s.value < 0 ? "#7a1d24" : P.dark) : (s.value >= 0 ? P.gain : P.loss);
+      const color = s => s.total ? (s.value < 0 ? "#7a1d24" : "#08365e") : (s.value >= 0 ? P.gain : P.loss);
       steps.forEach((s, i) => {
         if (i < steps.length - 1) svg.append("line").attr("x1", x(s.label) + x.bandwidth()).attr("x2", x(steps[i + 1].label))
           .attr("y1", y(s.b)).attr("y2", y(s.b)).attr("stroke", P.mute).attr("stroke-dasharray", "3 3");
       });
-      hover(svg.append("g").selectAll("rect").data(steps).join("rect").attr("x", s => x(s.label)).attr("width", x.bandwidth())
-        .attr("y", s => y(Math.max(s.a, s.b))).attr("height", s => Math.max(1, Math.abs(y(s.a) - y(s.b)))).attr("rx", 3).attr("fill", color),
+      const zero = s => !s.total && Math.abs(s.value) < 0.5;
+      hover(svg.append("g").selectAll("rect").data(steps.filter(s => !zero(s))).join("rect").attr("x", s => x(s.label)).attr("width", x.bandwidth())
+        .attr("y", s => Math.min(y(s.a), y(s.b))).attr("height", s => Math.max(3, Math.abs(y(s.a) - y(s.b)))).attr("rx", 3).attr("fill", color),
         s => `<b>${s.label.replace("\n", " ")}</b><br>${s.total ? money(s.value) : signed(money, s.value)}${s.note ? "<br>" + s.note : ""}`);
+      // value labels: above a bar that ends higher, below one that ends lower; totals by their far end
       svg.append("g").selectAll("text").data(steps).join("text").attr("class", "lab").attr("text-anchor", "middle")
         .attr("x", s => x(s.label) + x.bandwidth() / 2)
-        .attr("y", s => (s.total ? s.value < 0 : s.value < 0) ? y(Math.min(s.a, s.b)) + 15 : y(Math.max(s.a, s.b)) - 6)
+        .attr("y", s => {
+          if (zero(s)) return y(s.a) - 7;
+          const down = s.total ? s.value < 0 : s.value < 0;
+          return down ? Math.max(y(s.a), y(s.b)) + 15 : Math.min(y(s.a), y(s.b)) - 7;
+        })
         .attr("font-weight", s => s.total ? 600 : 400).style("font-size", W < 480 ? "11px" : "13px")
-        .text(s => s.total ? short(s.value) : (s.value > 0 ? "+" : "") + short(s.value));
+        .style("fill", s => zero(s) ? P.mute : P.ink)
+        .text(s => zero(s) ? "no change" : s.total ? wf(s.value) : (s.value > 0 ? "+" : "") + wf(s.value));
       const lab = svg.append("g").selectAll("text").data(steps).join("text").attr("text-anchor", "middle")
-        .attr("x", s => x(s.label) + x.bandwidth() / 2).attr("y", H - m.b + 16).style("font-size", W < 480 ? "11px" : "13px");
+        .attr("y", H - m.b + 18).style("font-size", W < 480 ? "11px" : "13px");
       lab.each(function (s) {
         s.label.split("\n").forEach((t, i) => d3.select(this).append("tspan").attr("x", x(s.label) + x.bandwidth() / 2).attr("dy", i ? "1.15em" : 0).text(t));
       });
