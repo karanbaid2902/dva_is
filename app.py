@@ -14,8 +14,29 @@ import pandas as pd
 import streamlit as st
 
 HERE = Path(__file__).parent
-DATA_FILE = HERE / "data" / "CEO_Interactive_Business_Intelligence_Dataset.xlsx"
+DATA_NAME = "CEO_Interactive_Business_Intelligence_Dataset.xlsx"
+
+
+def find_data_file():
+    """Find the dataset: data/<name>, then <name> next to app.py, then any .xlsx
+    in the project that has a 'Business Data' sheet."""
+    for path in (HERE / "data" / DATA_NAME, HERE / DATA_NAME):
+        if path.exists():
+            return path
+    for path in sorted(HERE.glob("*.xlsx")) + sorted(HERE.glob("*/*.xlsx")):
+        try:
+            if "Business Data" in pd.ExcelFile(path).sheet_names:
+                return path
+        except Exception:
+            continue
+    return None
+
+
+if not (HERE / "charts.js").exists():
+    st.error("charts.js is missing. Upload charts.js to the same folder as app.py.")
+    st.stop()
 CHARTS_JS = (HERE / "charts.js").read_text(encoding="utf-8")
+DATA_FILE = find_data_file()
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
 REGIONS = ["Singapore", "Malaysia", "Indonesia", "Thailand"]
@@ -154,6 +175,12 @@ def pct(v, dp=1):
 # --------------------------------------------------------------------------
 st.sidebar.header("Filters")
 upload = st.sidebar.file_uploader("Use a different Excel file (optional)", type=["xlsx"])
+if upload is None and DATA_FILE is None:
+    st.warning(
+        "The Excel dataset was not found. Upload CEO_Interactive_Business_Intelligence_Dataset.xlsx to the repository "
+        "(in a folder called data, or next to app.py), or use the upload box in the sidebar."
+    )
+    st.stop()
 df_all = load(upload.getvalue() if upload else DATA_FILE.read_bytes())
 
 region_pick = st.sidebar.selectbox("Region", ["All regions"] + REGIONS)
