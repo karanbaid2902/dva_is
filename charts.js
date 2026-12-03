@@ -62,7 +62,15 @@ window.CH = (function () {
       hide();
       draw(svg, W, H, state.view);
     }
-    new ResizeObserver(paint).observe(fig.node());
+    // Redraw only when the size really changes, once per frame. This stops a
+    // resize loop (scrollbar appears -> chart narrows -> scrollbar goes -> ...).
+    let lastW = -1, lastH = -1, queued = false;
+    new ResizeObserver(() => {
+      const W = Math.round(fig.node().clientWidth), H = Math.round(fig.node().clientHeight);
+      if (W === lastW && H === lastH) return;
+      lastW = W; lastH = H;
+      if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; paint(); }); }
+    }).observe(fig.node());
   }
 
   const gridX = (svg, x, top, bottom, ticks, f) => svg.append("g").attr("class", "ax")

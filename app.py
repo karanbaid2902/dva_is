@@ -80,7 +80,8 @@ div[data-testid="stMetricValue"] {font-size:1.45rem;}
 )
 
 CHART_CSS = """
-body{margin:0;font:14px/1.45 Literata,Georgia,serif;color:#10131a;background:#fff}
+html,body{margin:0;overflow:hidden}
+body{font:14px/1.45 Literata,Georgia,serif;color:#10131a;background:#fff}
 svg{display:block;overflow:visible}
 svg text{font-family:Literata,Georgia,serif;font-size:13px;fill:#10131a}
 .ax text{fill:#5b616e}.ax line{stroke:#e3e5ea}
@@ -99,7 +100,7 @@ text.small,.small{font-size:12px}
 def d3_chart(kind: str, data, height: int = 340, **opts):
     """Render one D3 chart from charts.js inside the Streamlit page."""
     opts["h"] = height
-    extra = 12
+    extra = 20  # a little spare room so the frame never needs scrollbars
     if kind in ("stacked",) or opts.get("toggles"):
         extra += 46
     if opts.get("legend"):
